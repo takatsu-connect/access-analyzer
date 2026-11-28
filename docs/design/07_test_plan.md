@@ -1,7 +1,7 @@
 # 07 テスト計画
 
 - 状態: 確定（2026-11-04。依頼者の確認済み。実装時の確認項目は ADR 0009 にある）
-- 更新日: 2026-11-24
+- 更新日: 2026-11-29
 - 関係: docs/requirements/06_acceptance.md（受入基準）、01_tech_stack.md §7・§8、02_data_model.md、03_data_pipeline.md、04_api.md、05_screens.md、06_security.md、ADR 0003、ADR 0004、ADR 0006、ADR 0008、ADR 0009、ADR 0011（レビュー中）
 - 読者: qa-engineer（テストの実装と受入の実施）、backend-engineer / frontend-engineer（単体テストの実装）、devops-engineer（CI の検査）
 - 変更履歴:
@@ -212,7 +212,7 @@ CI 内の `next build`（Supabase ローカルのフィクスチャ）に対し�
 | A-04 | 画面の言葉: 各画面の言葉が 02_metrics.md「画面での名称」と glossary §1 に一致、GA4 名は括弧のみ、注記が各指標にある、見出しが問いの形、比較の相手が添えられている | NFR-94、NFR-95、NFR-99、M-01〜M-03 の名称 |
 | A-05 | 性能: Preview を通常の回線（モバイル回線を含む）で開き、主要な数値とグラフが 3 秒以内。同時 10 人程度の通常操作 | NFR-10、NFR-12 |
 | A-06 | ブラウザ: Chrome、Safari、Edge、Firefox の最新版と 1 つ前で全画面 | NFR-80 |
-| A-07 | 鮮度: 連続 5 営業日、T 時までに前日分が表示されている | NFR-02 |
+| A-07 | 鮮度: 連続 5 営業日、T 時（7:00 JST）までに前々日（基準日）の分が表示されている | NFR-02 |
 | A-08 | 運用: 失敗通知の受信（GitHub のメール。Q-12 確定）、再実行で復旧、60 日停止対策の確認手順、`publish_only` での再生成（Preview 相当の環境で） | FR-74、NFR-70、NFR-71、NFR-11、NFR-73 |
 | A-09 | 秘密: Google Cloud の鍵一覧に JSON 鍵がない、Vercel / Actions の環境変数以外に受け渡し経路がない、リポジトリ履歴に鍵・トークンがない | NFR-40、NFR-41、NFR-44 |
 | A-10 | 無料枠: 初回公開後 1 か月の請求 | NFR-60 |
