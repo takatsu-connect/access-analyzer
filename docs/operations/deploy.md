@@ -87,7 +87,7 @@ pnpm -C tools/supabase-cli exec supabase --workdir ../.. link --project-ref <PRO
 pnpm -C tools/supabase-cli exec supabase --workdir ../.. migration list --remote
 ```
 
-- `migration list`、`db push`、`db query` は、`--remote` を付けないとローカルの Supabase に向く（CLI 3.0.0。出力の先頭の `Target:` で向き先が分かる）。本番に向けるときは必ず `--remote` を付ける。
+- `migration list`、`db push`、`db query` は、`--remote` を付けないとローカルの Supabase に向く（CLI 3.0.0 と 3.1.0 で確認。出力の先頭の `Target:` で向き先が分かる）。本番に向けるときは必ず `--remote` を付ける。
 - 適用の前に `db push --remote --dry-run` で、適用されるマイグレーションを確かめてもよい。
 
 3. 適用する。`postgres` のパスワードを求められたら、パスワード管理ツールから貼り付ける。
