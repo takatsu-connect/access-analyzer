@@ -84,21 +84,27 @@ pnpm -C tools/supabase-cli exec supabase --workdir ../.. link --project-ref <PRO
 2. 適用する前に、適用されるマイグレーションの一覧を見る。
 
 ```
-pnpm -C tools/supabase-cli exec supabase --workdir ../.. migration list
+pnpm -C tools/supabase-cli exec supabase --workdir ../.. migration list --remote
 ```
+
+- `migration list`、`db push`、`db query` は、`--remote` を付けないとローカルの Supabase に向く（CLI 3.0.0。出力の先頭の `Target:` で向き先が分かる）。本番に向けるときは必ず `--remote` を付ける。
+- 適用の前に `db push --remote --dry-run` で、適用されるマイグレーションを確かめてもよい。
 
 3. 適用する。`postgres` のパスワードを求められたら、パスワード管理ツールから貼り付ける。
 
 ```
-pnpm -C tools/supabase-cli exec supabase --workdir ../.. db push
+pnpm -C tools/supabase-cli exec supabase --workdir ../.. db push --remote
 ```
+
+- Claude Code などのエージェントから実行すると、CLI は確認を求めずに止まる（`HostedMutationConsentRequiredError`。何も変わらない）。依頼者の了解を得てから `--yes` を付けて実行し直す。
+- `supabase login` は対話できる端末でしか動かない（Claude Code の `!` からは `LoginMissingTokenError` で止まる）。別の PowerShell で `tools/supabase-cli` に移動して `pnpm exec supabase login` を実行する。ログインの情報はその PC の中で共有される。
 
 - **`--include-seed` を付けない。** `supabase/config.toml` の seed は E2E 用の架空のデータ（`supabase/seed/test/`）で、本番に入れてはいけない。
 - ダッシュボードの SQL エディタでスキーマを手で変えない（.claude/rules/security.md「Supabase」）。
 
 確かめ方:
 
-1. 上の `migration list` で 0001〜0005 が Local と Remote の両方に並ぶ。
+1. 上の `migration list --remote` で、すべてのマイグレーションが Local と Remote の両方に並ぶ。
 2. `supabase/checks/anon_privileges.sql` と `supabase/checks/batch_writer_privileges.sql` を本番で実行し、どちらも 0 行（I-DB-01、I-DB-18 (10) を本番で確かめる。A-11）。2026-11-24 から、この 2 つは実行する役割に左右されない（`information_schema` を読まない）ので、Supabase CLI の読み取り専用の問い合わせで流せる。SQL エディタに貼って実行してもよい（保存済みのスニペットにしない）。CLI が 403 を返すときは、対象のプロジェクトの見えるアカウントで `login` し直す。
 
 ```
