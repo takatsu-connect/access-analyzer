@@ -326,6 +326,8 @@ vercel link
 git check-ignore .vercel
 ```
 
+- `vercel link` は、`.vercel` のほかに `apps/wp-relay/.env.local`（プロジェクトの環境変数を書き出したもの）と `apps/wp-relay/.gitignore` を作ることがある（2026-11-09 に確認）。どちらもリポジトリに入れない。`git status --short` で確かめ、出ていれば消してから次に進む。`.env.local` にはトークンが入りうるので、中身を表示しない。
+
 8. Settings → Git で、リンクの結果 Git の接続が付いていないことをもう一度確かめる。
 9. production へデプロイする。**`--prod` なしの `vercel` や `vercel deploy` は使わない**（プレビューができる）。
 
@@ -432,7 +434,7 @@ gh workflow run daily.yml --repo takatsu-connect/access-analyzer --ref main -f m
 | `require_auth=scram-sha-256` と `connection limit 2` が pooler 経由で問題ない | 同上 |
 | Environment を付けたジョブで WIF が通る（ADR 0009 V-2） | 同上の `GCP に WIF で認証する` のステップが成功 |
 | 権限の検査が本番で 0 行 | 手順 3 の確かめ方 2 |
-| main 以外のブランチから接続文字列を取れない（W-3） | 下の手順 |
+| main 以外のブランチから接続文字列を取れない（W-3） | 下の手順。2026-11-29 に確認済み（ジョブはステップに進む前に「Branch "a11-env-check" is not allowed to deploy to production due to environment protection rules.」で失敗） |
 
 main 以外のブランチからの確認:
 
