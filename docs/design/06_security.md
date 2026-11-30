@@ -1,8 +1,8 @@
 # 06 セキュリティ
 
 - 状態: 確定（2026-11-04。依頼者の確認済み。実装時の確認項目は ADR 0009 にある）
-- 更新日: 2026-11-10
-- 参照: .claude/rules/security.md（原本）、NFR-20〜NFR-22、NFR-30〜NFR-45、NFR-91、FR-36（初回対象外）、ADR 0002、ADR 0003、ADR 0004、ADR 0005（保留）、ADR 0006、ADR 0009、ADR 0011（レビュー中）、docs/operations/initial_setup.md
+- 更新日: 2026-11-30
+- 参照: .claude/rules/security.md（原本）、NFR-20〜NFR-22、NFR-30〜NFR-45、NFR-91、FR-36（初回対象外）、ADR 0002、ADR 0003、ADR 0004、ADR 0005（保留）、ADR 0006、ADR 0009、ADR 0011、docs/operations/initial_setup.md
 - 変更履歴:
   - 2026-11-03: 設計レビュー（audits/2026-11-03-design-review.md）の H-1・M-1〜M-8・L-1〜L-10 と Q-36 を反映
   - 2026-11-03: バッチを Python に（ADR 0004）、書き込みを専用ロール `batch_writer` と接続文字列 `SUPABASE_BATCH_DB_URL` に（ADR 0009）、除外リストの変更を SQL エディタに（ADR 0005）。service role キーを配らない形に変更
@@ -168,7 +168,7 @@ NFR-45 と security.md「GitHub Actions」をワークフローの形に落と�
 ## 11. 対象サイトへの配慮
 
 - WP REST API は日次バッチだけ、1 秒以上の間隔、差分取得（03 §4）。`User-Agent` に連絡先（リポジトリ URL）を入れる。
-- バッチは WP REST API を日本の IP の中継（`apps/wp-relay`、Vercel の関数、hnd1）経由で読む（ADR 0011。レビュー中）。対象サイトの国外制限は緩めない。中継は経路であり、問い合わせの主体はバッチのまま（NFR-72）。
+- バッチは WP REST API を日本の IP の中継（`apps/wp-relay`、Vercel の関数、hnd1）経由で読む（ADR 0011）。対象サイトの国外制限は緩めない。中継は経路であり、問い合わせの主体はバッチのまま（NFR-72）。
   - 認証: 共有トークン `WP_RELAY_TOKEN`。置き場は Environment `production` の Secret と Vercel の Production の環境変数だけ（NFR-44）。接続先 `WP_RELAY_URL` も Environment の Secret に置く。未設定なら全拒否（fail closed）。Deployment Protection を認証の手段にしない。
   - 入力: メソッドは GET、パスとクエリは許可リストの完全一致（ADR 0011 §2）。転送先は定数で、入力から作らない。ログイン画面、`wp-admin`、`xmlrpc.php` には届かない。
   - 中継に cron、ヘルスチェック、事前取得、再試行を持たせない。受けた 1 リクエストが WP への最大 1 リクエストになる。

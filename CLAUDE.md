@@ -18,7 +18,7 @@ WordPress で運営する「高津コネクト」(https://takatsu-connect.com/) 
 | --- | --- | --- |
 | 要件定義 | requirements-analyst | docs/requirements/ |
 | 設計 | architect | docs/design/（ADR は docs/design/adr/） |
-| 構築 | backend-engineer, frontend-engineer, qa-engineer, code-reviewer | apps/batch/（日次バッチ、Python）, apps/web/（BI、TypeScript）, supabase/migrations/（ADR 0004 の構成。各 apps 配下に tests を置く） |
+| 構築 | backend-engineer, frontend-engineer, qa-engineer, code-reviewer | apps/batch/（日次バッチ、Python）, apps/web/（BI、TypeScript）, apps/wp-relay/（WordPress 取得の中継、TypeScript。ADR 0011）, supabase/migrations/（ADR 0004 の構成。各 apps 配下に tests を置く） |
 | デプロイ | devops-engineer | docs/operations/, .github/workflows/, Dockerfile など |
 | 横断 | tech-writer | docs/ 全体, docs/glossary.md, README.md |
 | 横断 | security-auditor | docs/security/audits/（監査報告。コードや設定は変更しない） |
@@ -70,3 +70,4 @@ docs/
 - 2026-11-10（続き）: BI 自身の閲覧を GA4 で計測し始めた（依頼者の依頼。FR-77、ADR 0013）。BI 用のプロパティ「高津コネクト 読まれ方ノート」（測定 ID G-XQCE22FZ2R）。Vercel の Production にだけ `BI_GA4_MEASUREMENT_ID` を置き、空なら計測も CSP の追加もしない。GTM は使わない。送るのはパスまで（クエリ、検索語なし）。GA4 側の拡張計測は「履歴イベントに基づくページの変更」と「サイト内検索」をオフにした。本番の HTML と CSP は確認済み。この Chrome では GA の送信が出ないため、リアルタイムに届くかは依頼者の端末で確認する。
 - 2026-11-28: 初回公開前の総点検（2026-11-09）の中・低を反映（PR #16）。本番ビルドの `check:build` は `apps/web/vercel.json`、Supabase CLI は `tools/supabase-cli` のロックファイルで固定し、`npx supabase@<版>` は使わない（呼び方は deploy.md 手順 3）。lint の規則を 2 つ足した（`local/no-dynamic-tag`、`local/internal-link-href`）。Environment `production` の管理者バイパスを切った。S-01 の狭い画面のヒートマップの見出しを 2 行にした（PR #17）。権限の検査 SQL を、実行する役割に左右されない形に書き換えた（PR #18、audits/2026-11-24-privilege-checks-review.md）。同日、本番で検査 2 本を読み取り専用で流して 0 行を確かめ、マイグレーション 0008（検査だけ）を本番に適用した（A-11 の権限の検査 SQL は完了）。
 - 2026-11-29: 定期実行が GitHub の遅れで翌未明に動くことを受け入れ、基準日を「GA4 のデータが揃っている、いちばん新しい日」にした（PR #26）。鮮度の要件 NFR-02 は基準日の翌々日 7:00 までの反映に改めた（Q-13 の改訂）。`pub_meta.is_stale` を同じ時刻で判定するマイグレーション 0009 を本番に適用した。A-11 の W-3（main 以外のブランチから接続文字列を取れない）を実機で確かめ、A-11 はすべて完了した。
+- 2026-11-30: ADR 0011（WordPress 取得の中継）を確定にした。Vercel の画面で確かめる事項は運用の確認事項として残す。
