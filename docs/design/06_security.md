@@ -1,7 +1,7 @@
 # 06 セキュリティ
 
 - 状態: 確定（2026-11-04。依頼者の確認済み。実装時の確認項目は ADR 0009 にある）
-- 更新日: 2026-11-30
+- 更新日: 2026-12-01
 - 参照: .claude/rules/security.md（原本）、NFR-20〜NFR-22、NFR-30〜NFR-45、NFR-91、FR-36（初回対象外）、ADR 0002、ADR 0003、ADR 0004、ADR 0005（保留）、ADR 0006、ADR 0009、ADR 0011、docs/operations/initial_setup.md
 - 変更履歴:
   - 2026-11-03: 設計レビュー（audits/2026-11-03-design-review.md）の H-1・M-1〜M-8・L-1〜L-10 と Q-36 を反映
@@ -12,6 +12,7 @@
   - 2026-11-07: D-17 を ADR 0010 で確定。§6 の CSP を実装の値にし、§7 に値を文字として描く規則と検索語の扱いを足し、§13 から D-17 を外した
   - 2026-11-09: §11 に WP REST API の中継（ADR 0011）の項目を足した
   - 2026-11-10: §6 の CSP に、BI 自身の閲覧の計測（GA4、ADR 0013）のときだけ足す送り先を書いた
+  - 2026-12-01: §3 の GCP の識別子（プロジェクト ID、WIF の名前、SA のメールアドレス）を「文書に書いてよい」に改めた（依頼者の決定。監査 2026-11-07 の L-4）
 
 ## 1. 守る資産と前提
 
@@ -67,7 +68,7 @@
 
 | 秘密 | 置き場所 | 置かない場所 | 漏れたときの対処 |
 | --- | --- | --- | --- |
-| GCP_WORKLOAD_IDENTITY_PROVIDER、GCP_SERVICE_ACCOUNT | Actions Secrets | YAML、文書 | 秘密ではないが公開 YAML に埋め込まない。属性条件があるので単体では使えない |
+| GCP_WORKLOAD_IDENTITY_PROVIDER、GCP_SERVICE_ACCOUNT | Actions Secrets | YAML | 秘密ではない。GCP のプロジェクト ID と番号、WIF のプール・プロバイダの名前、SA のメールアドレスは、文書（手順書、監査報告）に書いてよい（2026-12-01 依頼者の決定。監査 2026-11-07 の L-4）。WIF の属性条件（このリポジトリの main だけ、§1）で守るので、値を知っても認証には使えない。ワークフローの YAML には直接書かず Secrets から渡す（値を替えるときに YAML を変えずに済むように） |
 | GA4_PROPERTY_ID | Actions Secrets | 文書、ログ | 単体では読めないが、文書に書かない（NFR-40） |
 | SUPABASE_BATCH_DB_URL（`batch_writer` のパスワードを含む） | main だけを許可した GitHub Environment（`production`）の Secret のみ（W-3、§9）。`daily` と `backfill` の取得・書き込みのステップだけに渡す。`publish_only` のステップには渡さない | リポジトリの Secret、Vercel、マイグレーション、seed、文書、ログ、開発者のローカル（開発ではローカルの Supabase に接続する） | 下の「`SUPABASE_BATCH_DB_URL` が漏れたときの対処」の順序で行う。定期ローテーション（例: 年 1 回）と、運用担当の退任時の変更を docs/operations/ の対象に含める |
 | Supabase の service role キー | どこにも置かない（使わない。ADR 0009） | すべて | Supabase で再発行する |
