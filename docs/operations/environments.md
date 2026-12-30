@@ -5,6 +5,8 @@
 
 この BI が動く環境と、各環境に置く設定値（Secrets、Variables、Environment、Vercel の環境変数）の一覧。値はこの文書に書かない（.claude/rules/security.md「秘密情報」、06 §3）。設定の手順は deploy.md、日々の運用は runbook.md、監視は monitoring.md。
 
+2026-12-30: BI の Vercel のプレビューをやめ、production だけをビルドする形にした（依頼者の決定。06 §2.4、deploy.md 手順 6 の 5）。
+
 2026-12-30: Actions の消費を減らすため、§2.2 の CI を `ci.yml`（軽い検査を 1 ジョブに）と `integration.yml`（変更したパスで動く）に分け、`daily.yml` の保険の実行をやめた（ADR 0014）。
 
 2026-11-28: WP REST API の中継（`apps/wp-relay`。ADR 0011、レビュー中。2026-11-09 から本番で動いている）を §1〜§4、§7、§8 に足した。Vercel の「Hobby」の記述を、BI と中継が Pro のチームにある実態に合わせた。
@@ -18,7 +20,7 @@
 | 本番 | 日次バッチ（Actions の `daily.yml`）→ Supabase（本番プロジェクト）→ Vercel（BI）。バッチの WP の取得は Vercel の中継（`apps/wp-relay`、hnd1）を経由する | 本番の Supabase、GA4 Data API、takatsu-connect.com の WP REST API（中継経由） | BI は Vercel の既定のドメイン `<プロジェクト名>.vercel.app`（2026-11-07 の依頼者の決定。公開中の URL は README.md の「サービス情報」）。中継の URL はこの文書に書かない（Environment の Secret `WP_RELAY_URL`） | §3〜§5 |
 
 - 中継に検証用の環境はない。Vercel のプレビューを作らず、production のデプロイだけを置く（ADR 0011 §1）。ローカルと CI では中継の関数をテストで直接呼び、WP は偽物にする（07）。
-- 検証用の環境（ステージングの Supabase）は作らない。Vercel の Preview は本番の Supabase の anon キーで公開ビューだけを読む（07 §2 の選択肢のうち前者。公開データなので新しい露出はない）。理由: 無料枠の Supabase プロジェクトを増やすと管理の手間と一時停止の対象が増え、Preview で見るのは構造とヘッダだけで足りる（07 §2）。
+- 検証用の環境（ステージングの Supabase、Vercel のプレビュー）は作らない。BI のプロジェクトは Ignored Build Step を「Only build production」にして、main 以外のブランチをビルドしない（2026-12-30）。理由: 無料枠の Supabase プロジェクトを増やすと管理の手間と一時停止の対象が増える。画面の確認は CI 内の E2E とローカルで足りており、プレビューは使っていなかった（07 §2）。
 
 ## 2. 構成
 
@@ -91,7 +93,7 @@ Vercel のプロジェクトは 2 つ。BI（`apps/web`）と中継（`apps/wp-r
 
 | 名前 / 項目 | 値の置き場所 | 対象 | 設定する人 |
 | --- | --- | --- | --- |
-| `SUPABASE_URL` | Vercel の Environment Variables（`NEXT_PUBLIC_` を付けない） | Production と Preview に同じ値（06 §2.4） | 依頼者 |
+| `SUPABASE_URL` | Vercel の Environment Variables（`NEXT_PUBLIC_` を付けない） | Production だけ（プレビューは作らない。06 §2.4） | 依頼者 |
 | `SUPABASE_ANON_KEY` | 同上 | 同上 | 依頼者 |
 | Root Directory | `apps/web` | プロジェクト | 依頼者 |
 | Build Command | `apps/web/vercel.json` の `buildCommand`（画面の設定より優先される）。値は `pnpm run build && pnpm run check:build`（ADR 0010 の 7。`check:build` が失敗したらビルドが失敗し、前のデプロイが残る） | プロジェクト | リポジトリで管理する |
@@ -150,6 +152,6 @@ Vercel のプロジェクトは 2 つ。BI（`apps/web`）と中継（`apps/wp-r
 2. Supabase CLI の版。CI とローカルは `tools/supabase-cli` の `package.json`（`supabase` 3.0.0）と `pnpm-lock.yaml` で、依存の依存まで固定した（2026-11-24。それまでは `npx supabase@3.0.0`）。2026-11-29 に Dependabot の PR #19 で 3.1.0 に上げた（公開は 2026-11-09 で 2 週間たっている。CI の結合テストは合格）。以下は 3.0.0 のときの記録。3.0.0 が npm にあること、後処理のスクリプトを持たないこと、OS ごとの実行ファイルが `optionalDependencies` で入ることは 2026-11-24 に `pnpm view` で確かめた。3.0.0 はローカルの `supabase/.temp/cli-latest` に残っていた値で、npm に同じ版があるか、公開日（2 週間たっているか）、`start -x` の除外名と `status -o env` の出力の名前（`ANON_KEY` か `SUPA_ANON_KEY` か、anon キーが JWT か新しい publishable キーか）は確かめていない。context7（supabase/cli、2026-11-07）では、`-x` の不正な名前は警告だけで続行し、名前は版によって `storage-api` / `storage`、`edge-runtime` / `edgeRuntime` などと違う。
 3. pnpm は Node に付いている corepack で入れる（`corepack enable`。版は apps/web/package.json の `packageManager`）。`pnpm/action-setup` はリポジトリの Action の許可リスト（GitHub 製、Marketplace の認証済み、`google-github-actions/*`）にないので使わない（2026-11-07、最初の CI で判明）。
 4. Vercel のビルドが `packageManager: pnpm@10.6.5` を使うか（corepack の扱い）。Node は `engines.node: 24.x` を読む見込み。
-5. Vercel の Git の設定で、fork からの PR のプレビューをビルドしない設定（06 §2.4）の名前と既定値。
+5. ~~Vercel の Git の設定で、fork からの PR のプレビューをビルドしない設定の名前と既定値~~ → 2026-12-30 に Ignored Build Step の「Only build production」でプレビューそのものを止めた（deploy.md 手順 6 の 5）。
 6. Standard Protection で `<プロジェクト名>.vercel.app` が「本番ドメイン」として公開のまま残ること（Vercel Docs「Deployment Protection」、2026-11-07 確認: Standard Protection は本番ドメイン以外をすべて保護し、本番の生成 URL も制限される）。
 7. 中継について未確認のこと（§4.2 の末尾）。Firewall のレート制限、費用の上限と通知、基盤のログの項目と保持期間、環境変数の変更と過去のデプロイの関係、hnd1 の出口 IP。

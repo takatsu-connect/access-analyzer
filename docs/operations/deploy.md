@@ -182,9 +182,9 @@ Environment のブランチ制限が organization のプランで使えないと
      - `pnpm run build` は最初に `.next/cache/fetch-cache` を消す。Vercel は Build Cache を引き継ぐので（Vercel Docs「Deploy Hooks」の Build Cache、2026-11-07 確認）、古いデータのページが混ざるのをこれで防ぐ。
      - `check:build` が失敗すると Build Command が 0 以外で終わり、デプロイは失敗して前のデプロイが残る（ADR 0010 の 7）。
    - Install Command、Output Directory: 既定のまま。
-3. Environment Variables に `SUPABASE_URL` と `SUPABASE_ANON_KEY`（Supabase の Project Settings → API）を、Production と Preview の両方に入れる。名前に `NEXT_PUBLIC_` を付けない。
+3. Environment Variables に `SUPABASE_URL` と `SUPABASE_ANON_KEY`（Supabase の Project Settings → API）を Production に入れる。名前に `NEXT_PUBLIC_` を付けない。プレビューは作らないので Preview には要らない（2026-12-30 より前に入れた値が残っていても害はない）。
 4. Web Analytics、Speed Insights、Toolbar を有効にしない（2026-11-07 の決定）。Settings の該当の項目が無効であることを確かめる。
-5. Settings → Git で、fork からの PR のプレビューをビルドしない設定を確かめる（06 §2.4。項目の名前は未確認。§4）。
+5. Settings → Build and Deployment → Ignored Build Step の Behavior を「Only build production」にして保存する（2026-12-30、依頼者の決定。06 §2.4）。main 以外のブランチ（作業ブランチ、Dependabot、beads の同期が作る `__dolt_remote_info__`）と fork からの PR のプレビューをビルドしない。main への push と Deploy Hook は production なのでビルドされる。
 6. Deploy する。この時点では本番の Supabase にデータがないので、ビルドかその後の検査が失敗しうる。失敗しても、手順 9 の backfill の後の Deploy Hook で作り直されるので進めてよい。
 
 確かめ方: Deployments に main のビルドが出る。ビルドログに `SUPABASE_URL` の値や anon キーが出ていない（件数だけ）。
@@ -486,7 +486,7 @@ main 以外のブランチからの確認:
 
 1. Supabase CLI 3.0.0 が npm にあり、公開から 2 週間たっているか。`supabase db push` の各マイグレーションのトランザクションの扱い。
 2. Environment のブランチ制限が organization のプランで使えるか（ADR 0009 確認項目 4）。手順 5 で分かる。
-3. Vercel の Git の設定で、fork の PR のプレビューを止める項目の名前と既定値（06 §2.4）。
+3. ~~Vercel の Git の設定で、fork の PR のプレビューを止める項目の名前と既定値~~ → 2026-12-30 に Ignored Build Step の「Only build production」でプレビューそのものを止めた（手順 6 の 5）。アプリのディレクトリがないブランチ（`__dolt_remote_info__`）でもビルドが止まるかは、次に beads を同期したときに Deployments の一覧で確かめる。
 4. Vercel の Hobby で、前の本番デプロイへ戻す操作（Instant Rollback）がどこまで使えるか。旧デプロイの削除の手順（06 §2.4）を runbook.md §9 に書いたが、画面の操作は未確認。
 5. データが空の本番の Supabase で BI のビルドと `check:build` が通るか（手順 6 の 6）。通らない場合でも手順 9 で解消する見込み。
 6. Vercel のビルドが `packageManager: pnpm@10.6.5` を使うか（corepack の要否）。

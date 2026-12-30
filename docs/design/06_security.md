@@ -13,6 +13,7 @@
   - 2026-11-09: §11 に WP REST API の中継（ADR 0011）の項目を足した
   - 2026-11-10: §6 の CSP に、BI 自身の閲覧の計測（GA4、ADR 0013）のときだけ足す送り先を書いた
   - 2026-12-01: §3 の GCP の識別子（プロジェクト ID、WIF の名前、SA のメールアドレス）を「文書に書いてよい」に改めた（依頼者の決定。監査 2026-11-07 の L-4）
+  - 2026-12-30: §2.4 の BI のプレビューをやめ、production だけをビルドする形にした（依頼者の決定。プレビューを使っていなかったため）。§11 の E2E の環境と §13 (b) を合わせた
 
 ## 1. 守る資産と前提
 
@@ -58,8 +59,8 @@
 
 ### 2.4 Vercel
 
-- 環境変数: `SUPABASE_URL`、`SUPABASE_ANON_KEY` の 2 つだけ。Production と Preview に同じ値（データは公開ビューだけ）。
-- Git 連携: main への push で本番をビルド。fork からの PR はプレビューをビルドしない設定にする（Vercel の Git 設定で確認。確認できなければ Preview の環境変数を空にして、プレビューはビルドだけ通す）。
+- 環境変数: `SUPABASE_URL`、`SUPABASE_ANON_KEY` の 2 つだけ（データは公開ビューだけ）。Production に置く。
+- Git 連携: main への push と Deploy Hook で本番をビルドする。プレビューは作らない（2026-12-30、依頼者の決定）。Settings → Build and Deployment → Ignored Build Step を「Only build production」（`VERCEL_ENV` が `production` のときだけビルド）にして、main 以外のブランチと fork からの PR のビルドを止める。プレビューを確認に使っておらず、fork や未 merge のブランチのコードが Vercel の上で動く経路も減る。
 - Deploy Hook の URL は main だけを許可した GitHub Environment の Secret `VERCEL_DEPLOY_HOOK_URL` にだけ置く（§9）。呼び出しはバッチの `httpx.post` で、応答本文と URL をログに出さない（L-8、03 §8）。漏れた場合の影響は「第三者が再ビルドを起こせる」（Hobby のデプロイ 1 日 100 回の消費で日次ビルドが失敗）。漏れたら Vercel 側で Hook を作り直す。
 - 過去デプロイ（設計レビュー M-6）: Deployment Protection の Standard Protection（§2.1）で本番ドメイン以外のデプロイ URL を閉じる。保持するデプロイ数は最小にし、§3 の漏えい時の対処の後は、改ざんされた値を含みうる旧デプロイを Vercel のダッシュボードまたは CLI で削除する。この手順は docs/operations/（デプロイ工程、devops-engineer）に書く。
 - Vercel のアカウント所有者は docs/operations/ に記録する（NFR-60）。
@@ -176,7 +177,7 @@ NFR-45 と security.md「GitHub Actions」をワークフローの形に落と�
   - ログは `outcome`、`status`、`duration_ms` だけ。トークン、クエリの値、著者の ID、本文を出さない。Vercel の基盤のログの項目と保持期間は未確認（ADR 0011 §5）。
   - 手順はコードで強制できないものを含むので、docs/operations/deploy.md 手順 8.5 と runbook.md §8.6、§9.4、§14 に従う（Git 連携なし、プレビューなし、過去のデプロイの削除、ロールバックの禁止）。
   - §2、§3、§7〜§9、§12、§13 への反映は ADR 0011 の確定のときに行う。
-- 対象サイトと本番 BI に能動的な試験（スキャン、負荷試験）をしない。E2E テストはプレビュー環境と、WP REST API のモックに対して行う（07_test_plan.md、2 回目）。
+- 対象サイトと本番 BI に能動的な試験（スキャン、負荷試験）をしない。E2E テストは CI 内のローカルのビルドと、WP REST API のモックに対して行う（07_test_plan.md。2026-12-30 にプレビューへのスモークをやめた）。
 - 対象サイトの WordPress を変更する操作はしない。
 
 ## 12. 要件との対応
@@ -206,7 +207,7 @@ NFR-45 と security.md「GitHub Actions」をワークフローの形に落と�
 ## 13. 未確定
 
 - Supabase のアドバイザが出す「security definer view」（`pub_*` が所有者権限で base 表を読む）の警告は、設計レビュー（2026-11-03、§3 判定 3）で承認された。受け入れの記録は docs/operations/（デプロイ工程）に置く。代替（`security_invoker = true` + 内部表に anon の select を許すポリシー）は内部表の列が直接読めるようになるので採らない（ADR 0007）。
-- Vercel（依頼者の確認事項、設計レビュー §6）: (a) Hobby プランで Deployment Protection の Standard Protection（本番ドメイン以外のすべてのデプロイ URL の保護）が設定できるか、過去デプロイの保持数と削除の可否（M-6）。(b) fork からの PR でプレビューが作られるか、Preview の環境変数が渡るか（§2.4 の代替で足りるか）。
+- Vercel（依頼者の確認事項、設計レビュー §6）: (a) Hobby プランで Deployment Protection の Standard Protection（本番ドメイン以外のすべてのデプロイ URL の保護）が設定できるか、過去デプロイの保持数と削除の可否（M-6）。(b) fork からの PR のプレビュー: 2026-12-30 に Ignored Build Step でプレビューそのものを止めたので解消（§2.4）。
 - GCP（依頼者の確認事項）: WIF の属性条件に `assertion.repository_id` を加える（L-10）。SA が GA4 閲覧者のみで GCP ロールを持たないこと、「サービス アカウント トークン作成者」の削除。
 - Supabase（依頼者の確認事項）: Exposed schemas が `public` のみで `internal` を含まないこと、`graphql_public` の無効化。`batch_writer` の有効化とパスワードの設定。
 - 実装着手前の確認項目 1〜4 と、仕様の確認 V-1〜V-6（ADR 0009「実装着手前の確認項目」）。TLS の基準は確認項目 1 の結果で第 1 に確定した。psycopg からの接続は 07 A-11 で確かめる。Environment の可否は確認項目 4（親）。

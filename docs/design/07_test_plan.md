@@ -18,6 +18,7 @@
   - 2026-11-06: 構築 3 の実装に合わせた（§2 と §6 から E2E の spec の対応表 `apps/web/e2e/README.md` を参照。§3 に画面の部品のテスト `tests/screens/**`、U-20 を列の集合の突き合わせに。E-08 の判定、E-17 の LCP 未実施、E-20 の文言、E-21 の実行方法と WebKit の fixme。S-11、S-14 を実装済みに、`build` の最初に fetch-cache を消す。§11 に残りを追加）
   - 2026-11-07: ADR 0010 の確定に合わせ、E-01 の CSP の期待値を確定した値にした
   - 2026-11-07: 最後の改修（実装済み）に合わせた。E-14 を画面ごとの CommonNotes の項目に（05 §2.7）、E-16 を記事の一覧に外部リンクがないことと新しいタブのアイコンに、E-03 に画面のパスの形をした 404 で描き直しがないことを足した
+  - 2026-12-30: Vercel のプレビューをやめた（依頼者の決定。06 §2.4）。§2 と §6 のプレビューへのスモーク、§11 のプレビューに関する未確定を外し、A-05 と A-08 の環境を直した
 
 ## 1. 方針
 
@@ -34,14 +35,14 @@
 | 単体（U） | `apps/batch` の純関数、`apps/web/src/lib` の関数と部品 | Python（バッチ）、Node.js（BI。jsdom は部品のみ） | pytest（バッチ）、Vitest、@testing-library/react（BI） | PR ごと、ローカル |
 | 結合 DB（I-DB） | マイグレーション、公開ビュー、RLS、grant | Supabase ローカル（`supabase start`、Docker） | pytest + psycopg で SQL を実行（`apps/batch/tests/db/`）。PostgREST 層は httpx。anon / `batch_writer` / 管理の 3 接続 | PR ごと（CI）、ローカル |
 | 結合バッチ（I-B） | `apps/batch` の `daily` / `backfill` / `publish_only` を端から端まで | Supabase ローカル + 偽物とモック（GA4 は固定応答の偽クライアント、WP と Deploy Hook は respx） | pytest、respx | PR ごと（CI） |
-| E2E（E） | ビルドした BI の画面・ヘッダ・404・URL パラメータ | CI 内: フィクスチャを入れた Supabase ローカルに対して `next build` → `next start` → Playwright。加えて Vercel の Preview URL に対するスモーク（ヘッダ、noindex、404、主要画面の存在） | Playwright（Chromium、WebKit、Firefox。モバイルは Pixel 5 / iPhone 12 のエミュレーション）。spec は `apps/web/e2e/*.spec.ts`、07 の ID との対応表は `apps/web/e2e/README.md`（構築 3） | PR ごと（CI）。Preview スモークはデプロイ後（未実施。§11） |
+| E2E（E） | ビルドした BI の画面・ヘッダ・404・URL パラメータ | CI 内: フィクスチャを入れた Supabase ローカルに対して `next build` → `next start` → Playwright。Vercel のプレビューは作らない（2026-12-30。06 §2.4） | Playwright（Chromium、WebKit、Firefox。モバイルは Pixel 5 / iPhone 12 のエミュレーション）。spec は `apps/web/e2e/*.spec.ts`、07 の ID との対応表は `apps/web/e2e/README.md`（構築 3） | PR ごと（CI） |
 | CI の静的検査（S） | ソース、設定、ワークフロー、依存 | GitHub Actions | ESLint の独自ルール、ruff、`grep`、`pip-audit`、`pnpm audit`、gitleaks、actionlint | PR ごと |
-| 手動の受入（A） | 06_acceptance.md の「目視」「照合」 | 本番相当（Preview または初回の本番） | 人 | 初回公開前、要件変更時 |
+| 手動の受入（A） | 06_acceptance.md の「目視」「照合」 | 本番（初回の本番） | 人 | 初回公開前、要件変更時 |
 
 - CI の Supabase ローカルは `supabase/migrations` を適用し、`supabase/seed/test/*.sql` のフィクスチャを入れる。seed にパスワードを置かない（W-4）。`batch_writer` のパスワードは、`supabase db reset` の後に CI では実行時に生成したランダムな値（そのジョブの中で使い捨て）で、ローカルでは `.env` の `LOCAL_BATCH_WRITER_PASSWORD` で、`alter role batch_writer login password ...` として設定する（02 §8）。本番の接続文字列を CI に置かない（06 §9）。CI のローカル環境には pooler と TLS がないので、ローカルの接続先に直接つなぐ（pooler と TLS の確認は A-11）。
 - ローカルでの実行（構築 2 で確定）: Docker を起動し、リポジトリ直下で `npx supabase start` と `npx supabase db reset` を実行する。リポジトリ直下の `.env`（git に入れない）に `DATABASE_URL`（ローカルの管理接続）、`LOCAL_BATCH_WRITER_PASSWORD`、`SUPABASE_LOCAL_API_URL`、`SUPABASE_LOCAL_ANON_KEY` を書く。`apps/batch` で `python -m pytest` を実行すると、単体（U）、結合 DB（`tests/db/`）、結合バッチ（`tests/integration/`）がすべて走る。`DATABASE_URL` がなければ結合は skip される。結合バッチは内部表を空にしてから書き込み、`batch_writer` のパスワードも付け替えるので、本番に向かないよう 3 つで止める（`tests/support/localdb.py`。監査 M-1）: (1) `DATABASE_URL` は host が `localhost` / `127.0.0.1` で、`hostaddr` や `service` など宛先を変える指定がないこと。`PGHOSTADDR`、`PGSERVICE`、`PGSERVICEFILE` が環境にないこと。(2) 接続の宛先（`hostaddr`）を `127.0.0.1` に固定する。(3) 表を空にする前に、`batch_run` に GitHub Actions の実行記録（`github_run_id` のある行）がないことを確かめる（ポート転送の先が本番だった場合の歯止め）。
 - テストから外部へ接続しない（監査 L-1）: `tests/conftest.py` が、すべてのテストでループバック以外への名前解決と接続を失敗にする。respx を付け忘れたテストが、本物の対象サイトへ問い合わせないようにするため。子プロセスと C 実装（libpq、gRPC）には効かないので、I-B-11 は接続先を偽物と閉じたポートに限っている。
-- Preview（Vercel）のビルドは **本番の Supabase の anon キー**で `pub_*` を読む（公開データなので新しい露出はない）か、ステージング用の Supabase プロジェクトを使うかは devops が決める（§11）。Preview に対する Playwright は、データの値を検証せず、構造・ヘッダ・404 だけを見る。
+- Vercel のプレビューは作らない（2026-12-30、依頼者の決定。06 §2.4）。プレビューに対するスモークの計画はやめ、E2E は CI 内のビルドだけで行う。
 
 ## 3. 単体テスト（pytest: apps/batch、Vitest: apps/web）
 
@@ -141,9 +142,9 @@
 | R-06 | バッチの中継あり・なし | 両方とも未設定なら直接接続で `Authorization` と `X-WP-Path` を送らない。片方だけの設定と URL の形の誤りは起動時に失敗し、値をメッセージに入れない。中継の失敗時に直接接続へ切り替えない | ADR 0011 §6 |
 | R-07 | 定数の一致 | `_fields` の許可値と `User-Agent` を `contracts/constants.json` に置き、S-16 と同じ形で両方のテストから検査する | ADR 0011 §2、S-16 |
 
-## 6. E2E（Playwright、プレビュー環境）
+## 6. E2E（Playwright、CI 内のビルド）
 
-CI 内の `next build`（Supabase ローカルのフィクスチャ）に対して実行する。Preview URL には E-01〜E-05 だけ（スモーク。デプロイ工程で行う。§11）。
+CI 内の `next build`（Supabase ローカルのフィクスチャ）に対して実行する。Vercel のプレビューへのスモークは行わない（2026-12-30。プレビューを作らない）。
 
 各 ID を実装した spec ファイル（`apps/web/e2e/*.spec.ts`）とスクリプト、件数、fixme は `apps/web/e2e/README.md` の対応表を正とする（本書には写さない）。動かし方は `apps/web/README.md`。Chromium は `pnpm run e2e`、WebKit と Firefox は `pnpm run e2e:browsers`（E-21）。
 
@@ -210,10 +211,10 @@ CI 内の `next build`（Supabase ローカルのフィクスチャ）に対し�
 | A-02 | WP REST API との照合: 公開記事数、著者別・カテゴリ別・タグ別の本数、日別公開本数 | M-26、M-30〜M-33 |
 | A-03 | 派生指標の手計算: 記事 3 本の累積、母集団の分位、鮮度、最近 / 久しぶり、到達、自分の過去、以前の記事 | M-18〜M-25、M-27、M-34 |
 | A-04 | 画面の言葉: 各画面の言葉が 02_metrics.md「画面での名称」と glossary §1 に一致、GA4 名は括弧のみ、注記が各指標にある、見出しが問いの形、比較の相手が添えられている | NFR-94、NFR-95、NFR-99、M-01〜M-03 の名称 |
-| A-05 | 性能: Preview を通常の回線（モバイル回線を含む）で開き、主要な数値とグラフが 3 秒以内。同時 10 人程度の通常操作 | NFR-10、NFR-12 |
+| A-05 | 性能: 本番を通常の回線（モバイル回線を含む）で開き、主要な数値とグラフが 3 秒以内。同時 10 人程度の通常操作 | NFR-10、NFR-12 |
 | A-06 | ブラウザ: Chrome、Safari、Edge、Firefox の最新版と 1 つ前で全画面 | NFR-80 |
 | A-07 | 鮮度: 連続 5 営業日、T 時（7:00 JST）までに前々日（基準日）の分が表示されている | NFR-02 |
-| A-08 | 運用: 失敗通知の受信（GitHub のメール。Q-12 確定）、再実行で復旧、60 日停止対策の確認手順、`publish_only` での再生成（Preview 相当の環境で） | FR-74、NFR-70、NFR-71、NFR-11、NFR-73 |
+| A-08 | 運用: 失敗通知の受信（GitHub のメール。Q-12 確定）、再実行で復旧、60 日停止対策の確認手順、`publish_only` での再生成 | FR-74、NFR-70、NFR-71、NFR-11、NFR-73 |
 | A-09 | 秘密: Google Cloud の鍵一覧に JSON 鍵がない、Vercel / Actions の環境変数以外に受け渡し経路がない、リポジトリ履歴に鍵・トークンがない | NFR-40、NFR-41、NFR-44 |
 | A-10 | 無料枠: 初回公開後 1 か月の請求 | NFR-60 |
 | A-11 | 本番の DB 接続（CI のローカル環境に pooler と TLS がないため）。前提: TLS の基準は ADR 0009 の確認項目 1 の結果で第 1（verify-full + 固定した CA）に確定している。第 3 の `require` では実施しない。`alter role batch_writer login password ...` の後、Actions のランナー（`workflow_dispatch` の初回 `backfill`）から pooler に接続して書き込めること。採用した基準で TLS が通ること。`require_auth=scram-sha-256` と `connection limit 2` が pooler 経由で問題ないこと。実行ログに接続文字列の部品が出ていないこと。`supabase/checks/batch_writer_privileges.sql` を本番の SQL エディタで実行して 0 行であること（W-8）。Environment `production` の配備ブランチが main だけで、リポジトリの Secret に同名の値が残っておらず、main 以外のブランチのワークフローからその Secret を使えないこと（W-3。結果の値を記録しない）。中継（ADR 0011）について、初回 `backfill` の wp_fetch が中継経由で成功すること、関数が `api/relay` の 1 つでプレビューがなく、トークンなしの要求が 401 で、リージョンが hnd1 であること（docs/operations/deploy.md 手順 8.5。確認のためだけの問い合わせを WordPress に流さない）。`per_page=100` の応答の実サイズを 1 回確かめること | NFR-43、NFR-44、NFR-45、NFR-72、ADR 0009、ADR 0011 |
@@ -328,7 +329,6 @@ CI 内の `next build`（Supabase ローカルのフィクスチャ）に対し�
 
 ## 11. 未確定
 
-- Preview（Vercel）のビルドが読む Supabase（本番 anon か、ステージングプロジェクトか）。devops-engineer の決定事項（docs/operations/）。本計画は Preview に対しては構造だけを検査する前提。
 - E-17 のサイズの上限値は、構築 3 の実測（2026-11-06）で、未圧縮から gzip 後の値に見直した（04 §6）。本番のデータでもう一度測る。
 - CSP の `script-src`（ADR 0008「結果」）が確定したら E-01 と S-11 の期待値を更新する。
 - FR-05（CSV）、FR-61（シェア）を初回に含めるかで、U / E の項目を追加する。
@@ -336,10 +336,8 @@ CI 内の `next build`（Supabase ローカルのフィクスチャ）に対し�
 - 複数の Python 版や OS での `requirements.txt` の扱い（ADR 0004）、pooler の TLS と `executemany`（ADR 0009）は実装時と A-11 で確認する。
 - 中継の未確認の事項（実環境での `redirect: "manual"` の 3xx の見え方、Next.js なしの構成でのハンドラの動作、hnd1 の出口 IP）は ADR 0011 の未確認の事項と A-11 で確かめる。
 - U-30 の期待値、I-B-11 (h) と S-10 の Dependabot の検査は、ADR 0009 の V-1、V-6 の確認結果で調整する。Dependabot が pip-compile のハッシュを再生成するかは初回の PR で確かめる（自動化しない）。
-- 「Standard Protection」（06 §2.1、M-6）が Hobby で設定できるかの確認結果により、Preview スモーク（E-01〜E-05）の実行方法（Vercel Authentication のバイパストークンの要否）を決める。
 - 構築 3 の残り（2026-11-06）:
   - E-20 の文言: 要件（04_functional.md、06_acceptance.md）は「公開後 30 日で集計します」、05 §5 と実装は「公開から 30 日たつと出ます」。本書は 05 に合わせた。要件側を合わせるかは requirements-analyst が判断する（E-20 の該当の検査は fixme）。
   - E-10: 前の期間の値がちょうど 20 の場面がフィクスチャにない（fixme）。フィクスチャを足すか、単体（U-14）で足りるとするかを決める。
   - E-17: LCP は未実施（Lighthouse を入れていない）。入れるか、受入の手動（§8）で測るかを決める。
   - E-21: WebKit だけ期間の select で `style-src-attr` の違反 1 件（fixme）。原因の切り分けは未了。
-  - Preview URL のスモーク（E-01〜E-05）はデプロイ工程で行う。

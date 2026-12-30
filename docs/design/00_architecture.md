@@ -3,6 +3,7 @@
 - 状態: 確定（2026-11-04。依頼者の確認済み。実装時の確認項目は ADR 0009 にある）
 - 更新日: 2026-12-30
 - 変更履歴:
+  - 2026-12-30: BI のプレビューをやめた（§2、§5 の B4、06 §2.4）
   - 2026-11-28: WP REST API の中継（`apps/wp-relay`。ADR 0011、レビュー中）を反映（§1、§2、§3、§4、§5、§6）。Vercel の「Hobby」の記述を、BI と中継が Pro のチームにある実態に合わせた（要件 Q-06 の想定とは違う）
   - 2026-11-03: 設計レビュー（audits/2026-11-03-design-review.md）の M-3（heartbeat.yml の分離）を反映
   - 2026-11-03: バッチを Python に変更し `packages/shared` を廃止（ADR 0004）。書き込みを psycopg と専用ロール `batch_writer` に変更（ADR 0009）。除外リストの変更を SQL エディタに変更（ADR 0005）
@@ -70,7 +71,7 @@ flowchart TB
 ```
 
 - Vercel のプロジェクトは 2 つ（BI と中継）。どちらも Small Piece のチーム（Pro）に置いた。要件 Q-06 の回答は Hobby（無料枠）の想定だったが、依頼者の判断で Pro のチームに置いている（非商用）。中継で追加の費用が発生するかは未確認（ADR 0011「未確認の事項」）。
-- 2 つのプロジェクトは環境変数を共有しない。中継は Supabase の接続情報も GA4 の認証も持たない。BI は Git 連携と Deploy Hook でビルドし、中継は main のチェックアウトから CLI で production だけをデプロイする（プレビューを作らない。docs/operations/deploy.md 手順 8.5）。
+- 2 つのプロジェクトは環境変数を共有しない。中継は Supabase の接続情報も GA4 の認証も持たない。BI は Git 連携（main だけ。プレビューは作らない）と Deploy Hook でビルドし、中継は main のチェックアウトから CLI で production だけをデプロイする（プレビューを作らない。docs/operations/deploy.md 手順 8.5）。
 - バッチから WP への直接の矢印はない。中継を経由しない経路や、失敗したときに直接接続へ切り替える動きは持たない（ADR 0011）。
 
 ## 3. コンポーネントと責務
@@ -103,7 +104,7 @@ flowchart TB
 | B1: GitHub Actions ランナー | バッチのプロセス、Secrets | インターネット | GA4 への HTTPS 読み出し、中継への HTTPS の GET（WP の読み出しはここを通る。直接は読まない）、Supabase の pooler への Postgres 接続（TLS）、Deploy Hook | Secrets は main の workflow だけが参照。fork PR は Secrets に触れない。ログに秘密・行データを出さない（NFR-44、NFR-45） |
 | B2: GCP | WIF プール・プロバイダ、SA | GitHub の OIDC 発行者 | OIDC トークン → 連携トークン → SA のアクセストークン | 属性条件（repository と ref が main）。SA は GA4 閲覧者のみ。JSON 鍵なし（ADR 0002） |
 | B3: Supabase | 内部表 | Actions（`batch_writer`）、Vercel ビルド（anon）、運用担当（SQL エディタ） | `batch_writer` の内部表の読み書き、anon の `pub_*` select、`batch_writer` のパスワードの設定 | RLS + grant。`batch_writer` は許可した表だけ。anon は公開ビュー以外に触れない。公開ビューの列を対応表で統制（02 §4〜§6） |
-| B4: Vercel ビルド | ビルドのプロセス、環境変数（anon） | Supabase、CDN | `pub_*` の select、静的ファイルの出力 | anon キーのみ。`NEXT_PUBLIC_` を使わない。fork PR のプレビューを止める |
+| B4: Vercel ビルド | ビルドのプロセス、環境変数（anon） | Supabase、CDN | `pub_*` の select、静的ファイルの出力 | anon キーのみ。`NEXT_PUBLIC_` を使わない。プレビューを作らない（Ignored Build Step で production だけ。06 §2.4） |
 | B5: CDN と閲覧者 | 静的ファイル | 誰でも | HTTPS の GET | 公開ビューに載るものだけが載る。noindex、CSP、frame-ancestors。実行時のサーバー処理なし（入力はクライアント側で許可リスト検証） |
 | B6: 対象サイト | takatsu-connect.com | 中継（バッチの代わりに問い合わせる）、閲覧者のブラウザ | wp/v2 の読み出し（中継の hnd1 の出口 IP から。問い合わせの主体はバッチのまま）、記事ページへのリンク（閲覧者） | 日次・差分・間隔 1 秒（NFR-72。間隔と再試行はバッチが守り、中継は自分からは問い合わせない）。対象サイトの国外制限は緩めない。リンク先は固定ドメイン（FR-04） |
 | B7: 中継（Vercel の関数） | 関数のプロセス、環境変数（`WP_RELAY_TOKEN`） | インターネット（入口は公開の URL）、対象サイト | 入り: トークンつきの GET（`/api/relay`）。出: 定数の転送先（takatsu-connect.com の wp/v2）への GET だけ | 共有トークンを SHA-256 にしてから定数時間で比較、未設定なら全拒否（fail closed）。GET だけ、パスとクエリは許可リストの完全一致、転送先を入力から作らない、リダイレクトを追わない、受信したヘッダを WP に渡さない。ログは `outcome`、`status`、`duration_ms` だけ。Git 連携なし、プレビューなし（ADR 0011、06 §11）。Firewall のレート制限と費用の上限は未確認 |

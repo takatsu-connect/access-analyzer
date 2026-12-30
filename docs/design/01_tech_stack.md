@@ -8,6 +8,7 @@
   - 2026-11-03: 書き込み経路の監査（以下「経路監査」。docs/security/audits/2026-11-03-write-path-review.md）の L-7 と W-1 の表記を反映（`colorama` を `requirements-dev.in` へ、TLS の未確定の書き方）
   - 2026-11-04: 著者の除外（FR-36）を初回対象外に（依頼者の決定、ADR 0005 保留）。除外リストの記述と選ばなかった案の行を外した
   - 2026-11-04: tech-writer の整合確認。未確定から TLS の基準を外した（第 1 に確定。ADR 0009）
+  - 2026-12-30: Playwright の対象を CI 内のビルドに直した（Vercel のプレビューをやめた。06 §2.4）
 - 参照: ADR 0001（全体構成）、ADR 0002（WIF）、ADR 0004（言語とフレームワーク）、ADR 0006（配信方式）、ADR 0007（集計の持ち方）、ADR 0009（書き込み経路）
 
 ## 1. 選定の方針
@@ -83,7 +84,7 @@
 
 - pytest: `apps/batch` の正規化、伏せ値、期間計算、派生指標を重点的に単体テスト。バッチは GA4 クライアントを固定応答の偽物に差し替え、WP と Deploy Hook を respx でモックして結合テスト。
 - Vitest: `apps/web/src/lib`（比較、構成比、URL クエリ、辞書）と画面の部品。
-- Playwright: プレビュー環境に対する E2E（画面の存在、noindex、ヘッダ、存在しないページの 404、順位の数字がないこと）。対象サイトと本番 BI には走らせない（NFR-72）。
+- Playwright: CI 内のビルドに対する E2E（画面の存在、noindex、ヘッダ、存在しないページの 404、順位の数字がないこと）。対象サイトと本番 BI には走らせない（NFR-72）。
 - ESLint の規則で `console.log` を禁止し、ロガー経由に限る（NFR-44）。`NEXT_PUBLIC_SUPABASE` を含む識別子を禁止する lint も置く。バッチは ruff で `print`（T201）と naive な日時（DTZ）を禁止し、`banned-api` で `logging`、`traceback`、`pprint` を `log.py` と `errors.py` の外で禁止する。
 - Dependabot: 週 1、`pip`（`/apps/batch`）、`npm`（`/apps/web`）、`github-actions`（`/`）。pip-compile のハッシュ付きロックを更新できることは実装時に確認する（§10）。
 

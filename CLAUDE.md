@@ -72,3 +72,4 @@ docs/
 - 2026-11-29: 定期実行が GitHub の遅れで翌未明に動くことを受け入れ、基準日を「GA4 のデータが揃っている、いちばん新しい日」にした（PR #26）。鮮度の要件 NFR-02 は基準日の翌々日 7:00 までの反映に改めた（Q-13 の改訂）。`pub_meta.is_stale` を同じ時刻で判定するマイグレーション 0009 を本番に適用した。A-11 の W-3（main 以外のブランチから接続文字列を取れない）を実機で確かめ、A-11 はすべて完了した。
 - 2026-11-30: ADR 0011（WordPress 取得の中継）を確定にした。Vercel の画面で確かめる事項は運用の確認事項として残す。
 - 2026-12-30: GitHub Actions の消費を減らした（依頼者の依頼。ADR 0014、監査 audits/2026-12-30-actions-usage-reduction.md）。apps/web と apps/wp-relay の依存の脆弱性を解消。Dependabot は月 1 回、対象ごとに minor・patch と major の 2 本にまとめる。CI は `ci.yml`（軽い検査を 1 ジョブ `checks` に。依存の監査はコードを動かす前）と `integration.yml`（結合と E2E。関係するパスの変更だけで動き、PR の merge コミットでは動かない）に分けた。`integration.yml` が成功していない PR は merge しない。日次バッチの 18:00 の保険の実行をやめた（FR-70、Q-13 を改訂）。
+- 2026-12-30（続き）: BI の Vercel のプレビューをやめた（依頼者の決定。使っていなかったうえ、beads の同期が作る `__dolt_remote_info__` ブランチでビルドが失敗し通知が来たため）。Ignored Build Step を「Only build production」にした（06 §2.4、deploy.md 手順 6 の 5）。
