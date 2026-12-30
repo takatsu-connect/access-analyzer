@@ -486,7 +486,7 @@ main 以外のブランチからの確認:
 
 1. Supabase CLI 3.0.0 が npm にあり、公開から 2 週間たっているか。`supabase db push` の各マイグレーションのトランザクションの扱い。
 2. Environment のブランチ制限が organization のプランで使えるか（ADR 0009 確認項目 4）。手順 5 で分かる。
-3. ~~Vercel の Git の設定で、fork の PR のプレビューを止める項目の名前と既定値~~ → 2026-12-30 に Ignored Build Step の「Only build production」でプレビューそのものを止めた（手順 6 の 5）。アプリのディレクトリがないブランチ（`__dolt_remote_info__`）でもビルドが止まるかは、次に beads を同期したときに Deployments の一覧で確かめる。
+3. ~~Vercel の Git の設定で、fork の PR のプレビューを止める項目の名前と既定値~~ → 2026-12-30 に Ignored Build Step の「Only build production」でプレビューそのものを止めた（手順 6 の 5）。アプリのディレクトリがないブランチ（`__dolt_remote_info__`）でも「Canceled by Ignored Build Step」になり、失敗の通知が来ないことを同日に確かめた。
 4. Vercel の Hobby で、前の本番デプロイへ戻す操作（Instant Rollback）がどこまで使えるか。旧デプロイの削除の手順（06 §2.4）を runbook.md §9 に書いたが、画面の操作は未確認。
 5. データが空の本番の Supabase で BI のビルドと `check:build` が通るか（手順 6 の 6）。通らない場合でも手順 9 で解消する見込み。
 6. Vercel のビルドが `packageManager: pnpm@10.6.5` を使うか（corepack の要否）。
