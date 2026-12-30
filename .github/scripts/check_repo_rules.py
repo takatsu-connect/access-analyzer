@@ -1,6 +1,6 @@
 """ワークフローの規律（07 S-10）、.env.example の形（S-15）、公開の環境変数名（S-01）を確かめる。
 
-標準ライブラリだけで動く（CI の static ジョブとローカルの両方）。YAML を解析せず、行の形で判定する。
+標準ライブラリだけで動く（CI の ci.yml の checks ジョブとローカルの両方）。YAML を解析せず、行の形で判定する。
 ワークフローの書き方をこの検査が読める形（2 字下げ、ジョブ名は `  name:` の行）に揃えている。
 違反があれば一覧を出して終了コード 1。違反の行の中身は出さない（ファイル名と規則だけ）。
 
@@ -46,6 +46,7 @@ DAILY_ALLOWED_ACTIONS = {"actions/checkout", "actions/setup-python", "google-git
 ID_TOKEN_FILES = {"daily.yml", "wif-check.yml"}
 ENV_SECRET_JOBS = {"daily", "backfill", "publish_only"}
 DB_URL_JOBS = {"daily", "backfill"}
+PR_WORKFLOWS = {"ci.yml", "integration.yml"}
 
 errors: list[str] = []
 
@@ -225,9 +226,12 @@ def check_workflow(path: Path) -> None:
         if "secrets." in code or "id-token" in code:
             fail(path, "heartbeat.yml が Secrets か id-token を参照している")
 
-    # 監査 2026-11-07 L-1: PR でも動く CI は Secrets、id-token、Environment を参照しない（06 §9）
-    if name == "ci.yml" and ("secrets." in code or "id-token" in code or "environment:" in code):
-        fail(path, "ci.yml が Secrets、id-token、Environment を参照している")
+    # 監査 2026-11-07 L-1: PR でも動く CI は Secrets、id-token、Environment を参照しない（06 §9）。
+    # ci.yml と integration.yml（ADR 0014）のほか、pull_request で動くワークフローはすべて対象にする。
+    # `on: [push, pull_request]` のような書き方も拾う（監査 2026-12-30 L-1）。コメントは code から外してある
+    is_pr_workflow = re.search(r"\bpull_request\b(?!_target)", code) is not None
+    if (name in PR_WORKFLOWS or is_pr_workflow) and ("secrets." in code or "id-token" in code or "environment:" in code):
+        fail(path, f"{name} が Secrets、id-token、Environment を参照している（PR で動く CI）")
 
     if name == "audit.yml":
         if not has_schedule:

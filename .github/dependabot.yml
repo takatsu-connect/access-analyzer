@@ -1,28 +1,43 @@
 # Dependabot（06 §10、W-9）。自動 merge はしない。PR は人が中身を見て merge する。
 # cooldown: 公開から 7 日たった版だけを提案させる（version updates だけに効き、security updates には効かない。
 # GitHub Docs「Dependabot options reference」、2026-11-07 確認）。
+# Actions の消費を減らすため（ADR 0014）、どの対象も月 1 回にし、1 つの対象の更新を
+# 「minor と patch」「major」の 2 本の PR にまとめる（groups。version updates だけに効く。
+# security updates は従来どおり、脆弱性が公表されたときに個別の PR で来る）。
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       timezone: Asia/Tokyo
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 5
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      actions-major:
+        patterns: ["*"]
+        update-types: [major]
+    open-pull-requests-limit: 3
 
   # バッチの本番と開発の依存（pip-compile のハッシュつき requirements.txt、requirements-dev.txt）
   - package-ecosystem: pip
     directory: /apps/batch
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       timezone: Asia/Tokyo
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 5
+    groups:
+      batch-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      batch-major:
+        patterns: ["*"]
+        update-types: [major]
+    open-pull-requests-limit: 3
 
   # CI の道具（pip-audit）のロック
   - package-ecosystem: pip
@@ -32,18 +47,31 @@ updates:
       timezone: Asia/Tokyo
     cooldown:
       default-days: 14
+    groups:
+      ci-tools:
+        patterns: ["*"]
     open-pull-requests-limit: 2
 
   # BI（pnpm-lock.yaml）。npm のエコシステムが pnpm のロックを扱う
   - package-ecosystem: npm
     directory: /apps/web
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       timezone: Asia/Tokyo
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 5
+    groups:
+      web-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      web-major:
+        patterns: ["*"]
+        update-types: [major]
+    # @types/node は実行環境の Node（.nvmrc、engines の 24.x）に合わせる。Node を上げるときに手で上げる
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    open-pull-requests-limit: 3
 
   # Supabase CLI のロック（監査 2026-11-09 M-3）。CI のローカル環境と、本番へのマイグレーションの適用で使う
   - package-ecosystem: npm
@@ -53,15 +81,27 @@ updates:
       timezone: Asia/Tokyo
     cooldown:
       default-days: 14
+    groups:
+      supabase-cli:
+        patterns: ["*"]
     open-pull-requests-limit: 2
 
   # WP の中継（ADR 0011 の L-5）。開発時の依存だけ
   - package-ecosystem: npm
     directory: /apps/wp-relay
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       timezone: Asia/Tokyo
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 5
+    groups:
+      wp-relay-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      wp-relay-major:
+        patterns: ["*"]
+        update-types: [major]
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    open-pull-requests-limit: 3

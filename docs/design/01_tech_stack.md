@@ -1,7 +1,7 @@
 # 01 技術選定
 
 - 状態: 確定（2026-11-04。依頼者の確認済み。実装時の確認項目は ADR 0009 にある）
-- 更新日: 2026-11-04
+- 更新日: 2026-12-30
 - 変更履歴:
   - 2026-11-03: 設計レビュー（audits/2026-11-03-design-review.md）の M-3（heartbeat.yml の分離）を反映
   - 2026-11-03: バッチを Python に、BI を TypeScript のままに。`packages/shared` を廃止（ADR 0004）。書き込みを psycopg と専用ロールに（ADR 0009）
@@ -76,7 +76,7 @@
 
 - `daily.yml`: `schedule`（08:00 と 09:00 UTC）、`workflow_dispatch`。ジョブ `batch`（`id-token: write`）のみ。使う Action は `actions/checkout`、`actions/setup-python`、`google-github-actions/auth` だけ。最上位 `permissions: contents: read`。`concurrency` で同時実行を 1 に。
 - `heartbeat.yml`: 別ワークフロー（設計レビュー M-3、03 §12）。月 1 回の `schedule`、ワークフロー全体で `permissions: contents: write` のみ。`actions/checkout`（`sparse-checkout: ops/`）と `git` CLI だけで、依存のインストール・プロジェクトコード・サードパーティ Action・Secrets を置かない。
-- `ci.yml`: `pull_request` と `push`（main）。バッチのジョブ（ruff、mypy、pytest、`pip-audit`）、BI のジョブ（ESLint、`tsc`、Vitest、`pnpm audit`）、マイグレーションの権限検査（Supabase のローカル環境 `supabase start` を CI で起こして適用し、anon と `batch_writer` の権限を検査する。07 §4）。
+- `ci.yml`: `pull_request` と `push`（main）。バッチのジョブ（ruff、mypy、pytest、`pip-audit`）、BI のジョブ（ESLint、`tsc`、Vitest、`pnpm audit`）、マイグレーションの権限検査（Supabase のローカル環境 `supabase start` を CI で起こして適用し、anon と `batch_writer` の権限を検査する。07 §4）。2026-12-30 から、結合と E2E は `integration.yml` に分け、結果が変わりうるパスを変えたときだけ動かす（ADR 0014）。
 - Actions の無料枠（public リポジトリ）で、日次 5 分 × 30 日 ≈ 150 分 / 月。制限なし。
 
 ## 8. 開発支援（テスト、lint、依存管理）

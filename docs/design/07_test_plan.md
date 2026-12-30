@@ -1,7 +1,7 @@
 # 07 テスト計画
 
 - 状態: 確定（2026-11-04。依頼者の確認済み。実装時の確認項目は ADR 0009 にある）
-- 更新日: 2026-11-30
+- 更新日: 2026-12-30
 - 関係: docs/requirements/06_acceptance.md（受入基準）、01_tech_stack.md §7・§8、02_data_model.md、03_data_pipeline.md、04_api.md、05_screens.md、06_security.md、ADR 0003、ADR 0004、ADR 0006、ADR 0008、ADR 0009、ADR 0011
 - 読者: qa-engineer（テストの実装と受入の実施）、backend-engineer / frontend-engineer（単体テストの実装）、devops-engineer（CI の検査）
 - 変更履歴:
@@ -174,7 +174,7 @@ CI 内の `next build`（Supabase ローカルのフィクスチャ）に対し�
 
 ## 7. CI の検査
 
-`ci.yml`（PR と main への push）。すべて必須チェック。
+`ci.yml`（PR と main への push。S-01〜S-12、S-15〜S-18 を `checks` ジョブで流す）と `integration.yml`（S-13、S-14、§4〜§6。結果が変わりうるパスを変えたときだけ動き、PR の merge コミットでは動かさない。ADR 0014）。すべて必須チェック。
 
 | ID | 検査 | 実装 | 受入基準 |
 | --- | --- | --- | --- |

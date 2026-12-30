@@ -1,7 +1,7 @@
 # 06 セキュリティ
 
 - 状態: 確定（2026-11-04。依頼者の確認済み。実装時の確認項目は ADR 0009 にある）
-- 更新日: 2026-12-01
+- 更新日: 2026-12-30
 - 参照: .claude/rules/security.md（原本）、NFR-20〜NFR-22、NFR-30〜NFR-45、NFR-91、FR-36（初回対象外）、ADR 0002、ADR 0003、ADR 0004、ADR 0005（保留）、ADR 0006、ADR 0009、ADR 0011、docs/operations/initial_setup.md
 - 変更履歴:
   - 2026-11-03: 設計レビュー（audits/2026-11-03-design-review.md）の H-1・M-1〜M-8・L-1〜L-10 と Q-36 を反映
@@ -147,10 +147,10 @@ NFR-45 と security.md「GitHub Actions」をワークフローの形に落と�
 
 - 日次ワークフロー（`daily.yml`）: 先頭で `permissions: contents: read`。バッチジョブに `id-token: write` を追加。`contents: write` を持つジョブを置かない。
 - heartbeat（`heartbeat.yml`、設計レビュー M-3、03 §12）: 別ワークフロー。月 1 回の `schedule`、ワークフロー全体で `permissions: contents: write` のみ。中身は `actions/checkout`（GitHub 製、SHA 固定、`sparse-checkout: ops/`、`fetch-depth: 1`）と `git` CLI だけで、依存のインストール、プロジェクトコード、サードパーティ Action、Secrets の参照を置かない。理由: 日次ワークフロー内に `contents: write` があると、そのジョブの依存や Action が侵害されたときに main へコードを push でき（GITHUB_TOKEN はワークフローファイルは変えられないが `apps/` は変えられる）、翌日のバッチが接続文字列と WIF の下でそれを実行する。CI（07 S-10）で「`contents: write` は `heartbeat.yml` だけ」「`heartbeat.yml` に `actions/checkout` 以外の `uses:` と、`run:` の `pnpm`・`pip`・`python` がない」を検査する。
-- Secret のブランチへの束縛（W-3、ADR 0009）: main だけを許可した GitHub Environment（名前は `production`）に `SUPABASE_BATCH_DB_URL` と `VERCEL_DEPLOY_HOOK_URL` を置き、`daily.yml` のジョブに `environment: production` を付ける。同名の Secret をリポジトリの Secret に残さない。WIF は main に限定されるがリポジトリの Secret は全ブランチのワークフローから使えるので、書き込み権限を持つアカウントや PAT の侵害で、別ブランチの `workflow_dispatch` から接続文字列を取得できてしまう。`heartbeat.yml` と `ci.yml` には Environment を付けない。public リポジトリと organization のプランで使えるかは実装前に親が確認する（ADR 0009 確認項目 4）。使えない場合の代替は GCP Secret Manager + main に限定した WIF（ADR 0009）。Environment を付けたジョブの OIDC トークンと WIF の属性条件の関係は要確認（ADR 0009 V-2）。
+- Secret のブランチへの束縛（W-3、ADR 0009）: main だけを許可した GitHub Environment（名前は `production`）に `SUPABASE_BATCH_DB_URL` と `VERCEL_DEPLOY_HOOK_URL` を置き、`daily.yml` のジョブに `environment: production` を付ける。同名の Secret をリポジトリの Secret に残さない。WIF は main に限定されるがリポジトリの Secret は全ブランチのワークフローから使えるので、書き込み権限を持つアカウントや PAT の侵害で、別ブランチの `workflow_dispatch` から接続文字列を取得できてしまう。`heartbeat.yml`、`ci.yml`、`integration.yml` には Environment を付けない。public リポジトリと organization のプランで使えるかは実装前に親が確認する（ADR 0009 確認項目 4）。使えない場合の代替は GCP Secret Manager + main に限定した WIF（ADR 0009）。Environment を付けたジョブの OIDC トークンと WIF の属性条件の関係は要確認（ADR 0009 V-2）。
 - 依存の監査（W-9、§10）: `audit.yml` を週 1 の `schedule` で動かす。`permissions: contents: read` だけで、Secrets と Environment を参照しない。
-- `pull_request_target` を使わない。PR 用の CI（lint、test）は `pull_request` で、Secrets を参照しない。
-- Action はすべて commit SHA 固定。`daily.yml` は `actions/checkout`、`actions/setup-python`、`google-github-actions/auth` だけ。`ci.yml` は加えて `actions/setup-node` と `actions/upload-artifact`（失敗した E2E の報告を残す。フィクスチャの架空のデータだけ）。pnpm は Node に付いている corepack で入れる（`pnpm/action-setup` はリポジトリの Action の許可リストにないので使わない。2026-11-07）。`ci.yml` は Secrets、`id-token`、Environment を参照しない（`check_repo_rules.py` が検査する）。`audit.yml` は `ci.yml` の範囲だけ。`astral-sh/setup-uv` など許可の確認が要る Action は使わない（ADR 0004）。コメントにバージョン。Dependabot（`github-actions` エコシステム、週 1）で更新。
+- `pull_request_target` を使わない。PR 用の CI（`ci.yml` の lint、test、監査と、`integration.yml` の結合と E2E。ADR 0014）は `pull_request` で、Secrets を参照しない。
+- Action はすべて commit SHA 固定。`daily.yml` は `actions/checkout`、`actions/setup-python`、`google-github-actions/auth` だけ。`ci.yml` は加えて `actions/setup-node`。`integration.yml` は `ci.yml` の範囲と `actions/upload-artifact`（失敗した E2E の報告を残す。フィクスチャの架空のデータだけ）。pnpm は Node に付いている corepack で入れる（`pnpm/action-setup` はリポジトリの Action の許可リストにないので使わない。2026-11-07）。`ci.yml` と `integration.yml`（ほかに `pull_request` で動くワークフローがあればそれも）は Secrets、`id-token`、Environment を参照しない（`check_repo_rules.py` が検査する）。`audit.yml` は `ci.yml` の範囲だけ。`astral-sh/setup-uv` など許可の確認が要る Action は使わない（ADR 0004）。コメントにバージョン。Dependabot（`github-actions` エコシステム、月 1。2026-12-30 に週 1 から変えた。ADR 0014）で更新。
 - `schedule` は main のみ。`workflow_dispatch` の入力は `mode`（`daily` / `backfill` / `publish_only`）、`from`、`to`、`base_date` に限り、文字列はバッチ側で pydantic で検証する。
 - 未処理例外はエントリの `try / except BaseException` と `sys.excepthook`、`threading.excepthook`、`sys.unraisablehook` で捕まえ、種別だけを出す（M-8、03 §14）。起動の最初に fd 2 を `/dev/null` へ向け、第三者のライブラリと本体はその後で遅延 import する（W-7）。psycopg の例外（接続先、ユーザー名、行の値を含みうる）のメッセージと `diag` を使わない。
 - Secrets を `echo` しない。`::add-mask::` は使う機会がないようにする（秘密を出力しない）。

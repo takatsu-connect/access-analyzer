@@ -1,7 +1,7 @@
 # 00 全体構成
 
 - 状態: 確定（2026-11-04。依頼者の確認済み。実装時の確認項目は ADR 0009 にある）
-- 更新日: 2026-11-30
+- 更新日: 2026-12-30
 - 変更履歴:
   - 2026-11-28: WP REST API の中継（`apps/wp-relay`。ADR 0011、レビュー中）を反映（§1、§2、§3、§4、§5、§6）。Vercel の「Hobby」の記述を、BI と中継が Pro のチームにある実態に合わせた（要件 Q-06 の想定とは違う）
   - 2026-11-03: 設計レビュー（audits/2026-11-03-design-review.md）の M-3（heartbeat.yml の分離）を反映
@@ -139,13 +139,13 @@ supabase/
   migrations/       NNNN_*.sql（02 §8）
   checks/           batch_writer_privileges.sql（権限の検査。02 §6）
 .github/
-  workflows/        daily.yml（バッチ。contents: read、environment: production）、heartbeat.yml（月 1 回。contents: write のみ、checkout と git だけ。03 §12）、ci.yml（lint / test / audit）、audit.yml（週 1 の依存の監査。Secrets なし。06 §10）
+  workflows/        daily.yml（バッチ。contents: read、environment: production）、heartbeat.yml（月 1 回。contents: write のみ、checkout と git だけ。03 §12）、ci.yml（lint / test / audit を 1 ジョブで）、integration.yml（結合と E2E。変更したパスで動く。ADR 0014）、audit.yml（週 1 の依存の監査。Secrets なし。06 §10）
 docs/               要件・設計・運用
 .env.example        環境変数の名前だけ
 ```
 
 - Vercel の BI のプロジェクトは Root Directory を `apps/web` に設定する。中継のプロジェクトは Git 連携を付けず、`apps/wp-relay` から CLI でデプロイする（deploy.md 手順 8.5）。
-- CI は `ci.yml` の `wp-relay` ジョブ（型検査と Vitest）と、依存の監査（`apps/wp-relay` の `pnpm audit`）、Dependabot（`/apps/wp-relay`）で中継を対象にする。
+- CI は `ci.yml` の `checks` ジョブの中継の検査（型検査と Vitest）と、依存の監査（`apps/wp-relay` の `pnpm audit`）、Dependabot（`/apps/wp-relay`）で中継を対象にする。
 - バッチは `apps/batch` で `PYTHONPATH=src python -m takatsu_batch daily`（`backfill`、`publish-only` も同様）で動かす。
 
 ## 7. 設計文書の構成と 2 回目で書くもの

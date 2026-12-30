@@ -1,7 +1,7 @@
 # 運用手順
 
 - 状態: 草案
-- 更新日: 2026-11-28
+- 更新日: 2026-12-30
 
 日々の運用と、失敗・漏えい・期限のときの手順。気づき方は monitoring.md、設定値の置き場所は environments.md、初回の構築は deploy.md。
 
@@ -14,8 +14,9 @@
 | --- | --- | --- |
 | 毎日（任意。通知がなければ省いてよい） | GitHub からの失敗メール | 届かない |
 | 毎日（任意） | BI の画面の「◯月◯日までのデータ」 | 前日の日付。「更新が遅れています」が出ていない |
-| 週 1 | Actions の `audit` の結果、Dependabot の PR | `audit` が成功。PR は §12 で処理する |
-| 月 1（必須。03 §12） | Actions の実行一覧（`daily` が毎日動いているか、`heartbeat` が動いたか）、Vercel のビルド履歴 | `daily` が毎日 success（2 本目の 18:00 は成功の後なので何もせず success）。止まっていない |
+| 週 1 | Actions の `audit` の結果 | `audit` が成功 |
+| 月 1 | Dependabot の PR | §12 で処理する |
+| 月 1（必須。03 §12） | Actions の実行一覧（`daily` が毎日動いているか、`heartbeat` が動いたか）、Vercel のビルド履歴 | `daily` が毎日 1 回 success。止まっていない、欠けた日がない |
 | 月 1 | `internal.batch_run` の直近 30 日（monitoring.md §4） | `failed` が続いていない。`ga4_tokens` が見込みの 3 倍以内 |
 | 月 1 | Vercel の `takatsu-connect-wp-relay` の使用量（§14.3） | バッチが成功している日の実行回数が、1 回の実行で 7 件ほど（§14.3） |
 | 年 1 | §8 のローテーション | ― |
@@ -40,6 +41,8 @@ GitHub の失敗メールの「View workflow run」から実行を開き、失�
 | `unknown` | 分類できない例外 | 再実行して再現するか見る。再現するなら Issue にして、ローカルで同じ基準日（`BASE_DATE`）で再現させる |
 
 - 失敗が続く間は、BI は前回のデータのまま表示され、2 日たつと「更新が遅れています」が出る（NFR-90）。WordPress で取り下げた記事の反映も止まる（03 §14）。
+- 18:00 の保険の実行は 2026-12-30 にやめた（ADR 0014）。定時の実行が落ちたら、原因が一時的なものでも、急ぐなら下の再実行を手で流す。定時の実行は実際には翌未明に動くことが多いので、失敗のメールから NFR-02 の期限（基準日の翌々日 7:00）までは数時間しかないことがある。間に合わなくても、翌日の実行が直近 7 日を取り直すので、失われるのは鮮度だけ（03 §9）。
+- GitHub が定期実行そのものを飛ばした日は、失敗のメールが出ない。BI の「◯月◯日までのデータ」が進んでいない、または「更新が遅れています」が出ていることで気づく（§1）。
 - 対処の期限の目安: 3 日以内に原因を特定して直す。7 日を超えて止まると、直近 7 日の再取得だけでは埋まらない日が出るので、直した後に §4 の backfill を流す。
 
 再実行（依頼者の確認が要る）:
@@ -217,8 +220,8 @@ openssl s_client -starttls postgres -connect <POOLER-HOST>:5432 -showcerts -CAfi
 
 ## 12. 依存の更新（Dependabot）
 
-- 毎週月曜に PR が来る。`cooldown` で、公開から 7 日（`.github/requirements` は 14 日）たった版だけが提案される。セキュリティ更新には cooldown が効かない（GitHub Docs「Dependabot options reference」、2026-11-07 確認）。
-- 自動 merge はしない。人が次を見てから merge する: CI がすべて通る、変更履歴に不審な点がない（新しい保守者、急なインストールスクリプト）、pip の PR では `requirements.txt` のハッシュが更新されている。
+- 月 1 回、対象ごとに「minor と patch」と「major」の 2 本にまとめた PR が来る（`groups`。CI の道具と Supabase CLI は 1 本。ADR 0014）。`cooldown` で、公開から 7 日（`.github/requirements` は 14 日）たった版だけが提案される。セキュリティ更新には cooldown が効かない（GitHub Docs「Dependabot options reference」、2026-11-07 確認）。
+- 自動 merge はしない。人が次を見てから merge する: CI がすべて通る（`integration.yml` が動いた PR では、それも成功している）、変更履歴に不審な点がない（新しい保守者、急なインストールスクリプト）、pip の PR では `requirements.txt` のハッシュが更新されている。
 - pip の最初の PR で、Dependabot が pip-compile のハッシュを作り直すことを確かめる（06 §10）。作り直さなければ、PR を閉じて手元で `pip-compile --generate-hashes` を流して PR にする。`.github/requirements/audit.txt` は uv で生成しているので、Dependabot が更新できるかも最初の PR で確かめる。
 - pip-audit が誤検知や修正版のない脆弱性で落ちるときは、`.github/scripts/pip-audit.sh` の `IGNORES` に ID と理由を足す PR を作る。
 
@@ -279,6 +282,6 @@ openssl s_client -starttls postgres -connect <POOLER-HOST>:5432 -showcerts -CAfi
 
 ### 14.3 使用量の点検
 
-- 月 1 回、Vercel の `takatsu-connect-wp-relay` の関数の実行回数を見る。バッチが成功している日の目安は、日次の 1 回の実行で 7 件ほど（2026-11-24〜11-27 の本番のログの `wp_requests`。保険の 2 回目も動いた日はその 2 倍。週 1 の全著者の確認の日と backfill の日は増える）。
+- 月 1 回、Vercel の `takatsu-connect-wp-relay` の関数の実行回数を見る。バッチが成功している日の目安は、日次の 1 回の実行で 7 件ほど（2026-11-24〜11-27 の本番のログの `wp_requests`。手で再実行した日はその 2 倍。週 1 の全著者の確認の日と backfill の日は増える）。
 - 大きく超えているときは、ログの `outcome` を見る。`unauthorized` が多いなら未認証の大量要求（WordPress には届かない）。`ok` が多く、バッチの実行で説明がつかないならトークンの漏えいを疑い、§9.4。
 - Vercel Firewall のレート制限を `/api/relay` に掛けられるか、費用の上限や通知を設定できるか、Pro の追加費用の有無は未確認。

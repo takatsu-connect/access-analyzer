@@ -1,5 +1,5 @@
 # 依存の週 1 の監査（06 §10 の W-9、07 S-08）。PR のない週に公表された脆弱性に気づくため。
-# ci.yml の deps-audit と同じ検査。Secrets と Environment を参照しない。失敗は GitHub の失敗メールで届く。
+# ci.yml の checks ジョブの依存の監査と同じ検査。Secrets と Environment を参照しない。失敗は GitHub の失敗メールで届く。
 name: audit
 
 on:

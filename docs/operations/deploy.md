@@ -1,7 +1,7 @@
 # デプロイ手順（初回の本番化と通常の更新）
 
 - 状態: 草案
-- 更新日: 2026-11-24
+- 更新日: 2026-12-30
 
 ## 0. この文書の使い方
 
@@ -458,16 +458,17 @@ main 以外のブランチからの確認:
 
 | 変えるもの | やり方 | 本番に出るまで |
 | --- | --- | --- |
-| BI（`apps/web`） | PR を作り、`ci.yml` が通ってから main に merge する | merge の push で Vercel が main をビルドする。データは前回のまま |
+| BI（`apps/web`） | PR を作り、`ci.yml` と `integration.yml` が通ってから main に merge する | merge の push で Vercel が main をビルドする。データは前回のまま |
 | バッチ（`apps/batch`） | 同上 | 次の schedule（JST 17:00）から新しいコードで動く。すぐ確かめるなら `mode=daily` を手動で実行（同じ基準日の成功があれば何もしない） |
 | 画面の文言、設定値（`ui-text.ts`、`config.ts`） | 同上 | BI は push でビルドされる。バッチの設定値は次の実行から |
 | マイグレーション（`supabase/migrations`） | PR で入れ、CI の I-DB を通し、merge の後に手順 3 の `db push` を依頼者が実行する（依頼者の確認が要る） | `db push` の後の次のバッチから |
-| 中継（`apps/wp-relay`） | PR で入れ、`wp-relay` ジョブが通ってから main に merge する。公開の入口と認証に触れる変更は security-auditor の監査を受ける。その後、手順 8.5 の「main のチェックアウトからデプロイする」を依頼者が実行する（依頼者の確認が要る） | CLI でデプロイした時点。merge だけでは出ない。バッチの `_fields` やパラメータを変えるときは中継も同時に直す（合わないと 400 で失敗） |
+| 中継（`apps/wp-relay`） | PR で入れ、`ci.yml` の `checks` ジョブが通ってから main に merge する。公開の入口と認証に触れる変更は security-auditor の監査を受ける。その後、手順 8.5 の「main のチェックアウトからデプロイする」を依頼者が実行する（依頼者の確認が要る） | CLI でデプロイした時点。merge だけでは出ない。バッチの `_fields` やパラメータを変えるときは中継も同時に直す（合わないと 400 で失敗） |
 | 依存（Dependabot の PR） | runbook.md §12 | merge の後 |
 | ワークフロー（`.github/workflows/`） | PR で入れ、security-auditor の監査を受けてから merge する（CLAUDE.md） | merge の後 |
 
 - main への直接の push も許可されている（initial_setup.md §1）。そのとき CI は push の後に動き、Vercel のビルドと同時に進むので、CI が落ちたコードも BI に出る。BI とバッチの変更は PR にすることを勧める。
-- 致命的・高の脆弱性が `deps-audit` に出ている間は merge しない（06 §10）。
+- PR の `integration.yml` が動いたのに成功していない（落ちた、取り消した、終わっていない）PR は merge しない。main への push のうち PR の merge コミットでは `integration.yml` が動かないので、PR で通っていないと結合と E2E が一度も流れないまま main に入る（ADR 0014 判断 4、監査 2026-12-30 M-2）。
+- 致命的・高の脆弱性が `ci.yml` の依存の監査（`checks` ジョブの pip-audit と pnpm audit）に出ている間は merge しない（06 §10）。
 
 ## 3. ロールバック
 

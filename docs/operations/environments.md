@@ -1,9 +1,11 @@
 # 環境と設定値の一覧
 
 - 状態: 草案
-- 更新日: 2026-11-28
+- 更新日: 2026-12-30
 
 この BI が動く環境と、各環境に置く設定値（Secrets、Variables、Environment、Vercel の環境変数）の一覧。値はこの文書に書かない（.claude/rules/security.md「秘密情報」、06 §3）。設定の手順は deploy.md、日々の運用は runbook.md、監視は monitoring.md。
+
+2026-12-30: Actions の消費を減らすため、§2.2 の CI を `ci.yml`（軽い検査を 1 ジョブに）と `integration.yml`（変更したパスで動く）に分け、`daily.yml` の保険の実行をやめた（ADR 0014）。
 
 2026-11-28: WP REST API の中継（`apps/wp-relay`。ADR 0011、レビュー中。2026-11-09 から本番で動いている）を §1〜§4、§7、§8 に足した。Vercel の「Hobby」の記述を、BI と中継が Pro のチームにある実態に合わせた。
 
@@ -12,7 +14,7 @@
 | 環境 | 何が動くか | データの接続先 | URL | 本番の秘密 |
 | --- | --- | --- | --- | --- |
 | ローカル | 開発者の PC。`apps/batch` の pytest、`apps/web` の dev / build / E2E、`apps/wp-relay` の型検査と Vitest | Supabase ローカル（Docker、`pnpm -C tools/supabase-cli exec supabase --workdir ../.. start`。api 54421、db 54422） | `http://localhost:3000`（dev）、3100（E2E）、3101（check:headers） | 置かない（ローカルの `.env`、`apps/web/.env.local` はローカルの値だけ） |
-| CI | GitHub Actions の `ci.yml`（PR と main への push） | ジョブの中で起動する Supabase ローカル。GA4 と WP は偽物（07 §5） | ― | 渡さない（Secrets と Environment を参照しない） |
+| CI | GitHub Actions の `ci.yml` と `integration.yml`（PR と main への push。integration.yml は変更したパスで動く） | ジョブの中で起動する Supabase ローカル。GA4 と WP は偽物（07 §5） | ― | 渡さない（Secrets と Environment を参照しない） |
 | 本番 | 日次バッチ（Actions の `daily.yml`）→ Supabase（本番プロジェクト）→ Vercel（BI）。バッチの WP の取得は Vercel の中継（`apps/wp-relay`、hnd1）を経由する | 本番の Supabase、GA4 Data API、takatsu-connect.com の WP REST API（中継経由） | BI は Vercel の既定のドメイン `<プロジェクト名>.vercel.app`（2026-11-07 の依頼者の決定。公開中の URL は README.md の「サービス情報」）。中継の URL はこの文書に書かない（Environment の Secret `WP_RELAY_URL`） | §3〜§5 |
 
 - 中継に検証用の環境はない。Vercel のプレビューを作らず、production のデプロイだけを置く（ADR 0011 §1）。ローカルと CI では中継の関数をテストで直接呼び、WP は偽物にする（07）。
@@ -38,18 +40,14 @@ GitHub Actions（daily.yml、main、Environment production）
 
 | ファイル | 起点 | ジョブ | 役割 | 権限 | Secrets |
 | --- | --- | --- | --- | --- | --- |
-| `.github/workflows/ci.yml` | `pull_request`、main への `push` | `batch` | ruff check、ruff format --check、mypy、pytest（単体。U） | `contents: read` | なし |
-| | | `web` | `pnpm run check`（ESLint、Prettier、tsc、Vitest、S-01 の名前、禁止語） | 同上 | なし |
-| | | `wp-relay` | `apps/wp-relay` の型検査と Vitest（許可リスト、認証、応答の絞り込み。07） | 同上 | なし |
-| | | `integration` | Supabase ローカルを起動 → pytest（I-DB、I-B）→ E2E のフィクスチャ → `pnpm run build` → `check:build`（S-14）→ `check:headers`（S-11）→ `e2e`（Chromium） | 同上 | なし |
-| | | `static` | actionlint、gitleaks（全履歴、`--redact`）、`check_repo_rules.py`（S-10、S-15、S-01） | 同上 | なし |
-| | | `deps-audit` | pip-audit（S-08）、`pnpm audit --audit-level=high`（`apps/web` と `apps/wp-relay`） | 同上 | なし |
-| `.github/workflows/daily.yml` | `schedule`（UTC 08:00 と 09:00）、`workflow_dispatch` | `daily` / `backfill` / `publish_only` | 日次バッチ、バックフィル、Deploy Hook だけ（03 §2） | 最上位 `contents: read`。`daily` と `backfill` だけ `id-token: write` | Environment `production` とリポジトリの Secrets（§3） |
+| `.github/workflows/ci.yml` | `pull_request`、main への `push` | `checks` | 次の検査を 1 つのジョブで順に流す（1 つが落ちても残りは続ける）。静的検査: actionlint、gitleaks（全履歴、`--redact`）、`check_repo_rules.py`（S-10、S-15、S-01）。バッチ: ruff check、ruff format --check、mypy、pytest（単体。U）。BI: `pnpm run check`（ESLint、Prettier、tsc、Vitest、S-01 の名前、禁止語）。中継: `apps/wp-relay` の型検査と Vitest。依存の監査: pip-audit（S-08）、`pnpm audit --audit-level=high`（`apps/web` と `apps/wp-relay`） | `contents: read` | なし |
+| `.github/workflows/integration.yml` | `pull_request` と main への `push` のうち、`apps/batch`、`apps/web`、`supabase`、`tools/supabase-cli`、`contracts`、このワークフロー、`supabase-local-env.sh` を変えたもの（`.md` を除く）。`workflow_dispatch` | `integration` | Supabase ローカルを起動 → pytest（I-DB、I-B）→ E2E のフィクスチャ → `pnpm run build` → `check:build`（S-14）→ `check:headers`（S-11）→ `e2e`（Chromium）。main への push のうち PR の merge コミットでは動かさない（PR で通っているため。ADR 0014） | 同上 | なし |
+| `.github/workflows/daily.yml` | `schedule`（UTC 08:00。保険の 09:00 は 2026-12-30 にやめた。ADR 0014）、`workflow_dispatch` | `daily` / `backfill` / `publish_only` | 日次バッチ、バックフィル、Deploy Hook だけ（03 §2） | 最上位 `contents: read`。`daily` と `backfill` だけ `id-token: write` | Environment `production` とリポジトリの Secrets（§3） |
 | `.github/workflows/wif-check.yml` | `workflow_dispatch` だけ | `wif-check` | WIF で認証して GA4 Data API を 1 回呼ぶ（状態コードと行数だけを出す） | `id-token: write`（このジョブ） | リポジトリの Secrets 3 つ |
 | `.github/workflows/audit.yml` | `schedule`（毎週月曜 UTC 00:00）、`workflow_dispatch` | `pip-audit`、`pnpm-audit` | 依存の週 1 の監査（W-9） | `contents: read` | なし |
 | `.github/workflows/heartbeat.yml` | `schedule`（毎週月曜 UTC 03:00）、`workflow_dispatch` | `heartbeat` | main の最新コミットが 45 日以上前なら `ops/heartbeat.txt` をコミット（03 §12） | `contents: write`（これだけ） | なし |
 
-- すべてのジョブに `if: github.ref == 'refs/heads/main'` を付けている（ci.yml を除く）。`daily.yml` はさらに、リポジトリの Variable `DAILY_ENABLED` が `true` のときだけ動く。本番の設定が終わるまで、schedule が毎日失敗のメールを出さないようにするため。
+- すべてのジョブに `if: github.ref == 'refs/heads/main'` を付けている（ci.yml と integration.yml を除く）。`daily.yml` はさらに、リポジトリの Variable `DAILY_ENABLED` が `true` のときだけ動く。本番の設定が終わるまで、schedule が毎日失敗のメールを出さないようにするため。
 - 中継をデプロイするワークフローはない。中継は main のチェックアウトから CLI でデプロイする（deploy.md 手順 8.5。Vercel のデプロイ用の秘密を GitHub に増やさないため。ADR 0011 §1）。
 - `uses:` はすべて commit SHA で固定し、行末に版を書いた（版と SHA は親が 2026-11-07 に `gh api` で確認した事実票による）。
 - actionlint v1.7.12 と gitleaks v8.30.1 はバイナリを取り、SHA-256 を確かめて動かす（`.github/scripts/install-tools.sh`。チェックサムは 2026-11-07 に `gh api repos/<owner>/<repo>/releases/tags/<tag>` の `assets[].digest` で確認）。gitleaks-action は使わない。

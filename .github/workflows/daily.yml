@@ -1,5 +1,7 @@
 # 日次バッチ（03 §1〜§2、§8〜§10、§14、06 §9、ADR 0009）。
-# - schedule: UTC 08:00（JST 17:00）と保険の UTC 09:00（JST 18:00）。2 回目は preflight が同じ基準日の成功を見て何もしない。
+# - schedule: UTC 08:00（JST 17:00）の 1 回。保険の UTC 09:00（JST 18:00）は Actions の消費を減らすためやめた（ADR 0014）。
+#   定時の実行が落ちたり欠けたりした日は、失敗のメールか BI の「更新が遅れています」で気づき、手で再実行する。
+#   手で再実行しても、preflight が同じ基準日の成功を見て何もしないので、二重には動かない。
 # - workflow_dispatch: mode（daily / backfill / publish_only）、from、to（backfill だけ）、base_date（試験・再実行用）。
 # - 依頼者が本番の設定を終えるまで動かさない: リポジトリの Variable DAILY_ENABLED が 'true' のときだけ実行する。
 # - 入力は env で渡し、run の中で式を展開しない（スクリプトの注入を防ぐ）。値の形はバッチが pydantic と argparse で検証する。
@@ -9,7 +11,6 @@ name: daily
 on:
   schedule:
     - cron: "0 8 * * *"
-    - cron: "0 9 * * *"
   workflow_dispatch:
     inputs:
       mode:
