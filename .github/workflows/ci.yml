@@ -44,7 +44,7 @@ jobs:
             apps/batch/requirements.txt
             apps/batch/requirements-dev.txt
             .github/requirements/audit.txt
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # apps/web と apps/wp-relay の .nvmrc は同じ版にしている
           node-version-file: apps/web/.nvmrc
